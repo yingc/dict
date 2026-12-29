@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>随身词典</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="随身词典">
+<meta name="theme-color" content="#f4f6fa">
+<meta name="format-detection" content="telephone=no">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-180.png">
+<style>
+:root { --blue:#1f6feb; --bg:#f4f6fa; --card:#fff; --line:#e3e7ee; --text:#1c2430; --sub:#6b7686; --fs:17px; color-scheme: light; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin:0; height:100%; background:var(--bg); color:var(--text);
+  font-family:-apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif; font-size:16px; -webkit-text-size-adjust:100%; }
+body { display:flex; flex-direction:column; overflow:hidden; }
+button { font:inherit; color:inherit; background:none; border:0; padding:0; cursor:pointer; }
+.hidden { display:none !important; }
+
+#top { flex:none; background:var(--bg); padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 10px) 8px calc(env(safe-area-inset-left) + 10px);
+  display:flex; align-items:center; gap:6px; border-bottom:1px solid var(--line); }
+#top .ib { flex:none; width:38px; height:40px; font-size:21px; color:var(--blue); border-radius:10px; }
+#top .ib:active { background:#e3e9f3; }
+#box { flex:1; position:relative; min-width:0; }
+#q { width:100%; height:40px; border:1px solid var(--line); border-radius:12px; background:#fff; padding:0 38px 0 14px;
+  font-size:17px; color:var(--text); outline:none; -webkit-appearance:none; appearance:none; }
+#q:focus { border-color:var(--blue); box-shadow:0 0 0 3px rgba(31,111,235,.15); }
+#q::-webkit-search-cancel-button, #q::-webkit-search-decoration { -webkit-appearance:none; display:none; }
+#clear { position:absolute; right:4px; top:4px; width:32px; height:32px; color:#9aa3b0; font-size:17px; }
+
+#main { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; overscroll-behavior:contain;
+  padding:0 env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 24px) env(safe-area-inset-left); }
+.wrap { max-width:820px; margin:0 auto; }
+
+/* 列表（联想 / 历史 / 收藏） */
+.tabs { display:flex; gap:8px; padding:12px 14px 4px; align-items:center; }
+.tab { padding:6px 14px; border-radius:16px; background:#e7ebf2; color:var(--sub); font-size:14px; }
+.tab.on { background:var(--blue); color:#fff; }
+.tabs .sp { flex:1; }
+.tabs .link { color:var(--sub); font-size:13px; padding:6px; }
+.rows { background:var(--card); margin:8px 10px; border-radius:14px; overflow:hidden; border:1px solid var(--line); }
+.row { display:block; width:100%; text-align:left; padding:12px 14px; font-size:17px; border-bottom:1px solid var(--line);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.row:last-child { border-bottom:0; }
+.row:active { background:#eef3fb; }
+.note { color:var(--sub); text-align:center; padding:36px 26px; line-height:1.7; font-size:15px; }
+.note b { color:var(--text); }
+.big { display:inline-block; margin-top:14px; background:var(--blue); color:#fff; padding:11px 22px; border-radius:12px; font-size:16px; }
+.tip { margin:12px 10px; padding:12px 14px; border-radius:12px; background:#fff7e0; border:1px solid #f0dca0; color:#6a5310; font-size:14px; line-height:1.6; }
+
+/* 结果 */
+#head { padding:14px 16px 6px; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+#head h1 { margin:0; font-size:26px; font-weight:700; overflow-wrap:anywhere; flex:1; min-width:50%; }
+.pill { flex:none; border:1px solid var(--line); background:#fff; border-radius:16px; padding:5px 11px; font-size:13px; color:var(--blue); }
+.pill:active { background:#eef3fb; }
+#chips { display:flex; gap:6px; overflow-x:auto; padding:4px 12px 8px; scrollbar-width:none; }
+#chips::-webkit-scrollbar { display:none; }
+.chip { flex:none; padding:5px 11px; border-radius:14px; background:#e7ebf2; color:#3d4958; font-size:13px; white-space:nowrap; }
+.sec { background:var(--card); margin:8px 10px 12px; border-radius:14px; border:1px solid var(--line); }
+.sec > .sh { position:sticky; top:0; z-index:2; display:flex; width:100%; align-items:center; gap:8px; text-align:left;
+  background:#eaf1fd; color:#184a9c; font-weight:600; font-size:14px; padding:9px 14px; border-radius:13px 13px 0 0; }
+.sec.fold > .sh { border-radius:13px; }
+.sec > .sh .ar { margin-left:auto; transition:transform .15s; font-size:12px; }
+.sec.fold > .sh .ar { transform:rotate(-90deg); }
+.sec.fold > .body { display:none; }
+.body { padding:10px 14px 14px; }
+.entry { font-size:var(--fs); line-height:1.6; overflow-wrap:anywhere; -webkit-user-select:text; user-select:text; }
+.entry + .entry { border-top:1px dashed var(--line); margin-top:12px; padding-top:12px; }
+.entry .ek { font-size:13px; color:var(--sub); margin-bottom:4px; }
+.entry img { max-width:100%; height:auto; }
+.entry table { display:block; max-width:100%; overflow-x:auto; }
+.entry a { color:var(--blue); text-decoration:none; }
+.entry a.snd { display:inline-block; padding:0 4px; }
+.entry font[size="7"], .entry font[size="6"], .entry font[size="5"] { font-size:1.25em; }
+.entry p { margin:.45em 0; }
+/* 个别词典依赖外部样式表，这里给出简单替代 */
+.entry .phone { color:#c0392b; margin:0 8px; }
+.entry .trs, .entry .tr { display:block; }
+.entry .entryNum { color:var(--sub); margin-right:4px; }
+.entry .entryDot { display:none; }
+.entry p.m2, .entry p.m3 { margin-left:1em; }
+.entry p.m4, .entry p.m5, .entry p.m6 { margin-left:2em; }
+.entry p.m8 { text-align:center; color:var(--sub); }
+
+#selbtn { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(env(safe-area-inset-bottom) + 18px); z-index:20;
+  background:var(--blue); color:#fff; padding:11px 20px; border-radius:22px; font-size:15px; box-shadow:0 6px 20px rgba(20,60,140,.35);
+  max-width:80vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* 词典管理 */
+#manage { position:fixed; inset:0; z-index:30; background:var(--bg); display:flex; flex-direction:column; }
+#manage header { flex:none; display:flex; align-items:center; padding:calc(env(safe-area-inset-top) + 10px) 14px 10px; border-bottom:1px solid var(--line); }
+#manage header h2 { flex:1; margin:0; font-size:18px; }
+#manage header button { color:var(--blue); font-size:16px; padding:6px 4px; font-weight:600; }
+#mbody { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; padding:4px env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 30px) env(safe-area-inset-left); }
+.drow { display:flex; align-items:center; gap:6px; padding:10px 12px; border-bottom:1px solid var(--line); }
+.drow:last-child { border-bottom:0; }
+.drow .nm { flex:1; min-width:0; }
+.drow .nm b { display:block; font-weight:600; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.drow .nm span { font-size:12px; color:var(--sub); }
+.drow .mb { flex:none; width:34px; height:34px; border-radius:9px; background:#eef1f6; color:#3d4958; font-size:15px; }
+.drow .mb:disabled { opacity:.3; }
+.drow .mb.del { color:#d1383d; }
+.sw { flex:none; width:46px; height:28px; border-radius:14px; background:#cfd5de; position:relative; transition:background .15s; }
+.sw::after { content:""; position:absolute; left:2px; top:2px; width:24px; height:24px; border-radius:50%; background:#fff; transition:left .15s; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+.sw.on { background:#34c759; }
+.sw.on::after { left:20px; }
+.set { display:flex; align-items:center; gap:10px; padding:12px 14px; font-size:15px; }
+.set .sp { flex:1; }
+.set button { width:44px; height:34px; border-radius:9px; background:#eef1f6; }
+#prog { margin:10px; padding:12px 14px; background:#fff; border:1px solid var(--line); border-radius:12px; font-size:14px; }
+#bar { height:6px; background:#e7ebf2; border-radius:3px; margin-top:8px; overflow:hidden; }
+#bar i { display:block; height:100%; width:0; background:var(--blue); transition:width .2s; }
+.help { color:var(--sub); font-size:13px; line-height:1.7; padding:6px 18px 0; }
+</style>
+</head>
+<body>
+<div id="top">
+  <button class="ib hidden" id="back" aria-label="返回">‹</button>
+  <div id="box">
+    <input id="q" type="search" placeholder="输入要查的词…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search">
+    <button id="clear" class="hidden" aria-label="清除">✕</button>
+  </div>
+  <button class="ib" id="gear" aria-label="词典管理">☰</button>
+</div>
+<div id="main"><div class="wrap">
+  <div id="list"></div>
+  <div id="result" class="hidden">
+    <div id="head"></div>
+    <div id="chips"></div>
+    <div id="secs"></div>
+  </div>
+</div></div>
+<button id="selbtn" class="hidden"></button>
+
+<div id="manage" class="hidden">
+  <header><h2>词典管理</h2><button id="mclose">完成</button></header>
+  <div id="mbody"><div class="wrap">
+    <div id="prog" class="hidden"><span id="ptext"></span><div id="bar"><i></i></div></div>
+    <div style="text-align:center;padding:14px 0 4px"><button class="big" id="imp" style="margin-top:0">＋ 导入 .mdx 词典</button></div>
+    <div class="help">可一次选择多个文件。导入后词典保存在本机，之后完全离线使用。</div>
+    <div class="rows" id="dlist"></div>
+    <div class="rows"><div class="set"><span>释义字号</span><span class="sp"></span><button id="fsm">A−</button><span id="fsv"></span><button id="fsp">A＋</button></div></div>
+    <div class="help" id="stor"></div>
+  </div></div>
+  <input id="file" type="file" multiple class="hidden">
+</div>
+
+<script src="mdx.js"></script>
+<script>
+'use strict';
+const $ = function (id) { return document.getElementById(id); };
+const CH = 262144; // 词典文件分块大小
+let db, dicts = [];            // dicts: [{meta, dict|null}]
+let mode = 'home', homeTab = 'hist', stack = [], token = 0, current = '';
+const standalone = navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+function load(k, d) { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
+function save(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
+let hist = load('hist', []), favs = load('favs', []), fs = load('fs', 17);
+document.documentElement.style.setProperty('--fs', fs + 'px');
+
+// ------------------------------------------------------------ 存储
+function openDb() {
+  return new Promise(function (res, rej) {
+    const r = indexedDB.open('suishen-dict', 1);
+    r.onupgradeneeded = function () {
+      const d = r.result;
+      d.createObjectStore('meta', { keyPath: 'id' });
+      d.createObjectStore('index');
+      d.createObjectStore('chunks');
+    };
+    r.onsuccess = function () { res(r.result); };
+    r.onerror = function () { rej(r.error); };
+  });
+}
+function req(r) { return new Promise(function (res, rej) { r.onsuccess = function () { res(r.result); }; r.onerror = function () { rej(r.error); }; }); }
+function txDone(tx) {
+  return new Promise(function (res, rej) {
+    tx.oncomplete = function () { res(); };
+    tx.onerror = tx.onabort = function () { rej(tx.error || new Error('存储失败（空间不足？）')); };
+  });
+}
+function chunkReader(id, size) {
+  return {
+    size: size,
+    read: async function (off, len) {
+      const a = Math.floor(off / CH), b = Math.floor((off + len - 1) / CH);
+      const st = db.transaction('chunks').objectStore('chunks');
+      const ps = [];
+      for (let i = a; i <= b; i++) ps.push(req(st.get([id, i])));
+      const parts = await Promise.all(ps);
+      if (parts.some(function (p) { return !p; })) throw new Error('词典数据缺失，请删除后重新导入');
+      if (parts.length === 1) return new Uint8Array(parts[0], off - a * CH, len);
+      const out = new Uint8Array(len);
+      let o = 0;
+      for (let i = 0; i < parts.length; i++) {
+        const s = i === 0 ? off - a * CH : 0;
+        const p = new Uint8Array(parts[i], s, Math.min(parts[i].byteLength - s, len - o));
+        out.set(p, o); o += p.length;
+      }
+      return out;
+    }
+  };
+}
+async function openDict(d) {
+  if (d.dict) return;
+  const ix = await req(db.transaction('index').objectStore('index').get(d.meta.id));
+  if (!ix) throw new Error('索引缺失');
+  d.dict = new MDX.Dict(d.meta, ix, chunkReader(d.meta.id, d.meta.size));
+}
+async function deleteDict(id) {
+  const tx = db.transaction(['meta', 'index', 'chunks'], 'readwrite');
+  tx.objectStore('meta').delete(id);
+  tx.objectStore('index').delete(id);
+  tx.objectStore('chunks').delete(IDBKeyRange.bound([id, 0], [id, Infinity]));
+  await txDone(tx);
+}
+async function saveMeta(m) {
+  const tx = db.transaction('meta', 'readwrite');
+  tx.objectStore('meta').put(m);
+  await txDone(tx);
+}
+function active() { return dicts.filter(function (d) { return d.meta.enabled && d.dict; }); }
+
+async function importFile(file, onP) {
+  const fr = { size: file.size, read: async function (o, l) { return new Uint8Array(await file.slice(o, o + l).arrayBuffer()); } };
+  const parsed = await MDX.parseMdx(fr, function (p) { onP(p * 0.3); });
+  const meta = parsed.meta;
+  const id = 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  try {
+    const n = Math.ceil(file.size / CH);
+    for (let i = 0; i < n; i += 8) {
+      const bufs = [];
+      for (let j = i; j < Math.min(n, i + 8); j++) bufs.push(await file.slice(j * CH, (j + 1) * CH).arrayBuffer());
+      const tx = db.transaction('chunks', 'readwrite'), st = tx.objectStore('chunks');
+      bufs.forEach(function (b, k) { st.put(b, [id, i + k]); });
+      await txDone(tx);
+      onP(0.3 + 0.68 * Math.min(1, (i + 8) / n));
+    }
+    delete meta.description;
+    meta.id = id;
+    meta.name = file.name.replace(/\.mdx$/i, '');
+    meta.enabled = true;
+    meta.order = dicts.reduce(function (m, d) { return Math.max(m, d.meta.order); }, 0) + 1;
+    const tx = db.transaction(['meta', 'index'], 'readwrite');
+    tx.objectStore('index').put(parsed.index, id);
+    tx.objectStore('meta').put(meta);
+    await txDone(tx);
+  } catch (e) {
+    try { await deleteDict(id); } catch (e2) {}
+    throw e;
+  }
+  const d = { meta: meta, dict: new MDX.Dict(meta, parsed.index, chunkReader(id, meta.size)) };
+  dicts.push(d);
+}
+
+// ------------------------------------------------------------ 查词
+function suggest(q) {
+  const LIM = 40, m = new Map();
+  let cutoff = null;
+  active().forEach(function (d) {
+    const r = d.dict.prefix(q, LIM);
+    if (r.length === LIM) { const l = r[LIM - 1].norm; if (cutoff === null || l < cutoff) cutoff = l; }
+    r.forEach(function (x) {   // 仅大小写不同的词条合并为一行，优先显示小写形式
+      const lk = x.key.toLowerCase(), old = m.get(lk);
+      if (!old || (old[0] !== lk && x.key === lk)) m.set(lk, [x.key, x.norm]);
+    });
+  });
+  let arr = Array.from(m.values());
+  if (cutoff !== null) arr = arr.filter(function (a) { return a[1] <= cutoff; });
+  arr.sort(function (a, b) { return a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : a[0] < b[0] ? -1 : 1; });
+  return arr.slice(0, 80).map(function (a) { return a[0]; });
+}
+async function collect(dict, i, depth, out, seen, visited) {
+  if (visited.has(i)) return;
+  visited.add(i);
+  const t = await dict.record(i);
+  if (t.lastIndexOf('@@@LINK=', 0) === 0) {
+    if (depth > 4) return;
+    const target = t.slice(8).split(/[\r\n\0]/)[0].trim();
+    const js = dict.find(target).slice(0, 6);
+    for (let k = 0; k < js.length; k++) await collect(dict, js[k], depth + 1, out, seen, visited);
+    return;
+  }
+  if (!t || seen.has(t)) return;
+  seen.add(t);
+  out.push({ key: dict.keyAt(i).trim(), html: t });
+}
+async function lookup(word) {
+  const res = [], act = active();
+  for (let a = 0; a < act.length; a++) {
+    const d = act[a];
+    try {
+      const idxs = d.dict.find(word).slice(0, 12), out = [], seen = new Set(), visited = new Set();
+      for (let k = 0; k < idxs.length; k++) await collect(d.dict, idxs[k], 0, out, seen, visited);
+      if (out.length) res.push({ d: d, entries: out });
+    } catch (e) {
+      res.push({ d: d, entries: [{ key: word, html: '<i style="color:#c00">读取出错：' + esc(e.message || e) + '</i>' }] });
+    }
+  }
+  return res;
+}
+
+// 清理词典 HTML：去掉脚本、外部资源，改写内部链接
+function clean(html) {
+  const doc = new DOMParser().parseFromString('<!DOCTYPE html><body>' + html, 'text/html');
+  doc.querySelectorAll('script,style,link,meta,iframe,object,embed,base,form,audio,video').forEach(function (e) { e.remove(); });
+  doc.body.querySelectorAll('*').forEach(function (el) {
+    for (let i = el.attributes.length - 1; i >= 0; i--) {
+      const n = el.attributes[i].name;
+      if (n.lastIndexOf('on', 0) === 0 || n === 'srcset') el.removeAttribute(n);
+    }
+    const tag = el.tagName;
+    if (tag === 'IMG') {
+      if (!/^data:image\//i.test(el.getAttribute('src') || '')) el.remove();
+    } else if (tag === 'A') {
+      const h = (el.getAttribute('href') || '').trim();
+      if (!h) return;
+      if (/^entry:\/\//i.test(h)) {
+        let t = h.slice(8).split('#')[0];
+        try { t = decodeURIComponent(t); } catch (e) {}
+        el.setAttribute('data-entry', t.replace(/\/$/, ''));
+        el.setAttribute('href', '#');
+      } else if (/^sound:\/\//i.test(h)) {
+        el.setAttribute('data-sound', '1'); el.setAttribute('href', '#'); el.classList.add('snd');
+        if (!el.textContent.trim()) el.textContent = '🔊';
+      } else if (/^https?:\/\//i.test(h)) {
+        el.setAttribute('target', '_blank'); el.setAttribute('rel', 'noopener noreferrer');
+      } else if (h.charAt(0) === '#') {
+        el.setAttribute('data-anchor', h.slice(1)); el.setAttribute('href', '#');
+      } else el.removeAttribute('href');
+    }
+  });
+  return doc.body;
+}
+
+// ------------------------------------------------------------ 界面
+function setMode(m) {
+  mode = m;
+  $('list').classList.toggle('hidden', m === 'result');
+  $('result').classList.toggle('hidden', m !== 'result');
+  $('back').classList.toggle('hidden', !(m === 'result' && stack.length > 1));
+  $('selbtn').classList.add('hidden');
+}
+function rowsHtml(words) {
+  return '<div class="rows">' + words.map(function (w) { return '<button class="row" data-w="' + esc(w) + '">' + esc(w) + '</button>'; }).join('') + '</div>';
+}
+function renderHome() {
+  setMode('home');
+  const L = $('list');
+  if (!dicts.length) {
+    L.innerHTML = (isIOS && !standalone ? '<div class="tip"><b>请先安装到主屏幕：</b>点 Safari 底部的“分享”按钮 → “添加到主屏幕”，然后从主屏幕图标打开，再导入词典。（在 Safari 里导入的词典不会带到主屏幕应用中。）</div>' : '') +
+      '<div class="note"><b>还没有词典</b><br>导入你的 .mdx 词典文件后即可离线查词。<br><button class="big" id="goimp">导入词典</button></div>';
+    return;
+  }
+  if (!active().length) { L.innerHTML = '<div class="note">所有词典都已停用。<br><button class="big" id="goimp">词典管理</button></div>'; return; }
+  const items = homeTab === 'hist' ? hist : favs;
+  L.innerHTML = '<div class="tabs"><button class="tab ' + (homeTab === 'hist' ? 'on' : '') + '" data-tab="hist">历史</button>' +
+    '<button class="tab ' + (homeTab === 'favs' ? 'on' : '') + '" data-tab="favs">收藏</button><span class="sp"></span>' +
+    (homeTab === 'hist' && hist.length ? '<button class="link" id="clrh">清空</button>' : '') + '</div>' +
+    (items.length ? rowsHtml(items) : '<div class="note">' + (homeTab === 'hist' ? '查过的词会显示在这里' : '点词条旁的 ☆ 可收藏') + '</div>');
+}
+function renderSuggest() {
+  const q = $('q').value.trim();
+  $('clear').classList.toggle('hidden', !$('q').value);
+  if (!q) { renderHome(); return; }
+  if (!active().length) { renderHome(); return; }
+  setMode('suggest');
+  const s = suggest(q);
+  $('list').innerHTML = s.length ? rowsHtml(s) : '<div class="note">没有以“' + esc(q) + '”开头的词条<br><span style="font-size:13px">按“搜索”键可尝试查找相近的词</span></div>';
+  $('main').scrollTop = 0;
+}
+function near(word) { // 找不到时，逐步缩短前缀给出相近词
+  for (let n = word.length - 1; n >= Math.min(2, word.length); n--) {
+    const s = suggest(word.slice(0, n));
+    if (s.length) return s.slice(0, 30);
+  }
+  return [];
+}
+async function show(word, push) {
+  word = String(word).trim();
+  if (!word) return;
+  if (!active().length) { renderHome(); return; }
+  const my = ++token;
+  $('q').value = word; $('q').blur();
+  $('clear').classList.remove('hidden');
+  const res = await lookup(word);
+  if (my !== token) return;
+  current = word;
+  if (push !== false && stack[stack.length - 1] !== word) stack.push(word);
+  setMode('result');
+  const fav = favs.indexOf(word) >= 0;
+  const cjk = /[\u3400-\u9fff]/.test(word);
+  $('head').innerHTML = '<h1>' + esc(word) + '</h1>' +
+    ('speechSynthesis' in window ? (cjk ? '<button class="pill" data-say="zh-CN">🔊 中</button>' :
+      '<button class="pill" data-say="fr-FR">🔊 FR</button><button class="pill" data-say="en-US">🔊 EN</button>') : '') +
+    '<button class="pill" id="favb">' + (fav ? '★ 已收藏' : '☆ 收藏') + '</button>';
+  const secs = $('secs'), chips = $('chips');
+  secs.textContent = ''; chips.textContent = '';
+  if (!res.length) {
+    const s = near(word);
+    secs.innerHTML = '<div class="note">没有找到“' + esc(word) + '”' + (s.length ? '<br>相近的词：' : '') + '</div>' + (s.length ? rowsHtml(s) : '');
+    $('main').scrollTop = 0;
+    return;
+  }
+  hist = [word].concat(hist.filter(function (w) { return w !== word; })).slice(0, 200);
+  save('hist', hist);
+  const lw = word.toLowerCase();
+  res.forEach(function (r, n) {
+    const sec = document.createElement('div');
+    sec.className = 'sec'; sec.id = 'sec' + n;
+    const sh = document.createElement('button');
+    sh.className = 'sh';
+    sh.innerHTML = '<span>' + esc(r.d.meta.name) + '</span><span class="ar">▼</span>';
+    sh.addEventListener('click', function () { sec.classList.toggle('fold'); });
+    const body = document.createElement('div');
+    body.className = 'body';
+    r.entries.forEach(function (en) {
+      const div = document.createElement('div');
+      div.className = 'entry';
+      if (en.key.toLowerCase() !== lw) { const k = document.createElement('div'); k.className = 'ek'; k.textContent = en.key; div.appendChild(k); }
+      const b = clean(en.html);
+      while (b.firstChild) div.appendChild(document.adoptNode(b.firstChild));
+      body.appendChild(div);
+    });
+    sec.appendChild(sh); sec.appendChild(body); secs.appendChild(sec);
+    if (res.length > 1) {
+      const c = document.createElement('button');
+      c.className = 'chip'; c.textContent = r.d.meta.name;
+      c.addEventListener('click', function () { sec.classList.remove('fold'); $('main').scrollTop = sec.offsetTop - $('main').offsetTop; });
+      chips.appendChild(c);
+    }
+  });
+  $('main').scrollTop = 0;
+}
+function say(text, lang) {
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang; u.rate = 0.9;
+    speechSynthesis.speak(u);
+  } catch (e) {}
+}
+
+// 事件
+let timer = 0;
+$('q').addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(renderSuggest, 70); });
+$('q').addEventListener('focus', function () { const q = $('q'); setTimeout(function () { try { q.select(); } catch (e) {} }, 0); if (mode === 'result') renderSuggest(); });
+$('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); clearTimeout(timer); show($('q').value); } });
+$('clear').addEventListener('click', function () { $('q').value = ''; token++; stack = []; renderSuggest(); $('q').focus(); });
+$('back').addEventListener('click', function () { if (stack.length > 1) { stack.pop(); show(stack[stack.length - 1], false); } });
+$('gear').addEventListener('click', openManage);
+$('list').addEventListener('click', function (e) {
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.w) { stack = []; show(t.dataset.w); }
+  else if (t.dataset.tab) { homeTab = t.dataset.tab; renderHome(); }
+  else if (t.id === 'clrh') { if (confirm('清空查词历史？')) { hist = []; save('hist', hist); renderHome(); } }
+  else if (t.id === 'goimp') openManage();
+});
+$('result').addEventListener('click', function (e) {
+  const b = e.target.closest('button');
+  if (b) {
+    if (b.dataset.w) show(b.dataset.w);
+    else if (b.dataset.say) say(current, b.dataset.say);
+    else if (b.id === 'favb') {
+      const i = favs.indexOf(current);
+      if (i >= 0) favs.splice(i, 1); else favs.unshift(current);
+      save('favs', favs);
+      b.textContent = i >= 0 ? '☆ 收藏' : '★ 已收藏';
+    }
+    return;
+  }
+  const a = e.target.closest('a');
+  if (!a) return;
+  if (a.dataset.entry) { e.preventDefault(); show(a.dataset.entry); }
+  else if (a.dataset.sound) { e.preventDefault(); say(current, /[\u3400-\u9fff]/.test(current) ? 'zh-CN' : 'en-GB'); }
+  else if (a.hasAttribute('data-anchor')) {
+    e.preventDefault();
+    const ent = a.closest('.entry'), n = a.dataset.anchor;
+    let t = null;
+    if (ent && n) ent.querySelectorAll('[id],[name]').forEach(function (x) { if (!t && (x.id === n || x.getAttribute('name') === n)) t = x; });
+    if (t) t.scrollIntoView({ block: 'start' });
+  }
+});
+// 选中文字后可直接查词
+document.addEventListener('selectionchange', function () {
+  const b = $('selbtn'), s = document.getSelection();
+  let txt = '';
+  if (mode === 'result' && s && s.rangeCount && !s.isCollapsed && $('secs').contains(s.anchorNode)) txt = s.toString().trim();
+  if (txt && txt.length <= 40 && txt.indexOf('\n') < 0) { b.textContent = '查 “' + txt + '”'; b.dataset.w = txt; b.classList.remove('hidden'); }
+  else b.classList.add('hidden');
+});
+$('selbtn').addEventListener('click', function () { const w = $('selbtn').dataset.w; try { document.getSelection().removeAllRanges(); } catch (e) {} show(w); });
+
+// ------------------------------------------------------------ 词典管理
+function fmtSize(n) { return n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : Math.round(n / 1024) + ' KB'; }
+function renderManage() {
+  dicts.sort(function (a, b) { return a.meta.order - b.meta.order; });
+  $('dlist').innerHTML = dicts.length ? dicts.map(function (d, i) {
+    const m = d.meta;
+    return '<div class="drow"><div class="nm"><b>' + esc(m.name) + '</b><span>' + m.entries.toLocaleString() + ' 词条 · ' + fmtSize(m.size) + '</span></div>' +
+      '<button class="mb" data-a="up" data-i="' + i + '"' + (i === 0 ? ' disabled' : '') + '>↑</button>' +
+      '<button class="mb" data-a="down" data-i="' + i + '"' + (i === dicts.length - 1 ? ' disabled' : '') + '>↓</button>' +
+      '<button class="mb del" data-a="del" data-i="' + i + '">🗑</button>' +
+      '<button class="sw ' + (m.enabled ? 'on' : '') + '" data-a="tog" data-i="' + i + '" aria-label="启用"></button></div>';
+  }).join('') : '<div class="note" style="padding:22px">还没有导入词典</div>';
+  $('fsv').textContent = fs;
+  if (navigator.storage && navigator.storage.estimate) {
+    navigator.storage.estimate().then(function (e) {
+      $('stor').textContent = '已用存储 ' + fmtSize(e.usage || 0) + (e.quota ? ' / 可用约 ' + fmtSize(e.quota) : '') + ' · 版本 1.0';
+    }).catch(function () {});
+  }
+}
+function openManage() { $('manage').classList.remove('hidden'); renderManage(); }
+$('mclose').addEventListener('click', function () {
+  if (busy) return;
+  $('manage').classList.add('hidden');
+  if (mode === 'result' && current) show(current, false); else renderSuggest();
+});
+$('imp').addEventListener('click', function () { if (!busy) $('file').click(); });
+let busy = false;
+$('file').addEventListener('change', async function () {
+  const files = Array.from($('file').files || []);
+  $('file').value = '';
+  if (!files.length || busy) return;
+  busy = true;
+  if (navigator.storage && navigator.storage.persist) { try { await navigator.storage.persist(); } catch (e) {} }
+  const P = $('prog'), bar = $('bar').firstElementChild, errs = [];
+  P.classList.remove('hidden');
+  for (let i = 0; i < files.length; i++) {
+    const f = files[i], label = '（' + (i + 1) + '/' + files.length + '）' + f.name;
+    try {
+      if (!/\.mdx$/i.test(f.name)) throw new Error('不是 .mdx 文件');
+      const nm = f.name.replace(/\.mdx$/i, '');
+      if (dicts.some(function (d) { return d.meta.name === nm && d.meta.size === f.size; })) throw new Error('已经导入过');
+      $('ptext').textContent = '正在导入' + label;
+      bar.style.width = '0';
+      await importFile(f, function (p) { bar.style.width = Math.round(p * 100) + '%'; });
+      renderManage();
+    } catch (e) { errs.push(f.name + '：' + (e && e.message || e)); }
+  }
+  busy = false;
+  bar.style.width = '100%';
+  $('ptext').textContent = errs.length ? '完成，但有 ' + errs.length + ' 个文件未导入：\n' + errs.join('\n') : '导入完成 ✓';
+  $('ptext').style.whiteSpace = 'pre-wrap';
+  renderManage();
+});
+$('dlist').addEventListener('click', async function (e) {
+  const b = e.target.closest('button');
+  if (!b || busy) return;
+  const i = +b.dataset.i, d = dicts[i], a = b.dataset.a;
+  try {
+    if (a === 'tog') {
+      d.meta.enabled = !d.meta.enabled;
+      if (d.meta.enabled) await openDict(d); else d.dict = null;
+      await saveMeta(d.meta);
+    } else if (a === 'up' || a === 'down') {
+      const o = dicts[a === 'up' ? i - 1 : i + 1];
+      if (!o) return;
+      const t = d.meta.order; d.meta.order = o.meta.order; o.meta.order = t;
+      await saveMeta(d.meta); await saveMeta(o.meta);
+    } else if (a === 'del') {
+      if (!confirm('删除词典“' + d.meta.name + '”？')) return;
+      await deleteDict(d.meta.id);
+      dicts.splice(i, 1);
+    }
+  } catch (err) { alert('操作失败：' + (err && err.message || err)); }
+  renderManage();
+});
+function setFs(v) { fs = Math.max(13, Math.min(26, v)); save('fs', fs); document.documentElement.style.setProperty('--fs', fs + 'px'); $('fsv').textContent = fs; }
+$('fsm').addEventListener('click', function () { setFs(fs - 1); });
+$('fsp').addEventListener('click', function () { setFs(fs + 1); });
+
+// ------------------------------------------------------------ 启动
+(async function () {
+  $('list').innerHTML = '<div class="note">正在载入词典…</div>';
+  try {
+    db = await openDb();
+    const metas = await req(db.transaction('meta').objectStore('meta').getAll());
+    metas.sort(function (a, b) { return a.order - b.order; });
+    dicts = metas.map(function (m) { return { meta: m, dict: null }; });
+    await Promise.all(dicts.filter(function (d) { return d.meta.enabled; }).map(function (d) {
+      return openDict(d).catch(function () { d.meta.enabled = false; });
+    }));
+  } catch (e) {
+    $('list').innerHTML = '<div class="note">无法打开本地存储：' + esc(e && e.message || e) + '<br>请确认没有使用“无痕浏览”模式。</div>';
+    return;
+  }
+  renderSuggest();
+})();
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+}
+</script>
+</body>
+</html>
